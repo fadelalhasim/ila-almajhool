@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1119">
+  <meta name="description" content="حكاية بصرية عن بيتٍ يتغيّر، ومساحةٍ تتّسع، وطريقٍ يبقى مفتوحًا.">
+  <title>إلى المجهول — حكاية بصرية</title>
+  <meta name="claude:search" content="An Arabic, right-to-left scroll-driven visual story in seven chapters. Scrolling moves a 3D camera through painted images of a home at night, an air strike that destroys it, an empty stretch of sand, a tent camp where water trucks arrive, and a single lit tent. Dark, cinematic and quiet, with short Arabic lines of text for each chapter; a scrollytelling or interactive story.">
+  <!-- Fonts from Google Fonts (SIL OFL 1.1): IBM Plex Sans Arabic for text, Rakkas for two display headings. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&family=Rakkas&display=swap">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+  <!-- Edge roughening used only by the two brush headings (.heading-brush). -->
+  <svg class="svg-defs" width="0" height="0" aria-hidden="true" focusable="false">
+    <filter id="brush-rough" x="-5%" y="-10%" width="110%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="3" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+  </svg>
+  <a class="skip-link" href="#chapter-home">تجاوز إلى الحكاية</a>
+
+  <header class="site-header">
+    <a class="wordmark" href="#chapter-home" aria-label="إلى المجهول، بداية الحكاية">إلى المجهول</a>
+    <p class="header-note">حكاية بصرية</p>
+    <a class="header-link" href="#chapter-ending">إلى الخاتمة <span aria-hidden="true">↙</span></a>
+  </header>
+
+  <div class="progress-track" id="story-progress" role="progressbar" aria-label="تقدّم الحكاية" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1" aria-valuetext="البيت">
+    <span class="progress-fill" id="progress-fill"></span>
+  </div>
+
+  <nav class="chapter-rail" aria-label="فصول الحكاية">
+    <ol>
+      <li><a href="#chapter-home" aria-label="البيت" aria-current="step"><span></span></a></li>
+      <li><a href="#chapter-interruption" aria-label="انقطاع اليوم"><span></span></a></li>
+      <li><a href="#chapter-blackout" aria-label="العتمة"><span></span></a></li>
+      <li><a href="#chapter-remains" aria-label="ما تبقّى"><span></span></a></li>
+      <li><a href="#chapter-open-space" aria-label="مساحة فارغة"><span></span></a></li>
+      <li><a href="#chapter-temporary-life" aria-label="حياة مؤقتة"><span></span></a></li>
+      <li><a href="#chapter-ending" aria-label="إلى المجهول"><span></span></a></li>
+    </ol>
+  </nav>
+
+  <div class="visual-stage" id="visual-stage" aria-hidden="true">
+    <canvas id="story-canvas" tabindex="-1"></canvas>
+    <div class="visual-scrim"></div>
+  </div>
+
+  <main id="story" class="story">
+    <!-- Story copy is intentionally kept in HTML so it remains readable and editable. -->
+    <section class="chapter chapter--home is-active" id="chapter-home" data-chapter="0" aria-labelledby="title-main">
+      <figure class="chapter-still">
+        <img src="./pics/01-home.png" width="2816" height="1584" alt="غرفة بيت هادئة بضوءٍ دافئ وأثاثٍ بسيط، من دون أشخاص." fetchpriority="high" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">حكاية بصرية</p>
+        <h1 id="title-main">إلى المجهول</h1>
+        <h2>البيت</h2>
+        <p class="chapter-line">كان هذا بيتًا. وكان الصباح يبدأ بتفاصيله الصغيرة.</p>
+        <a class="scroll-cue" href="#chapter-interruption">
+          <span>مرّر لاستكمال الحكاية</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="chapter chapter--interruption" id="chapter-interruption" data-chapter="1" aria-labelledby="title-interruption">
+      <figure class="chapter-still chapter-still--dimmed">
+        <img src="./pics/01-home.png" width="2816" height="1584" alt="الغرفة نفسها وقد خفت ضوؤها؛ لا يظهر فيها أحد." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">ثم تغيّر شكل اليوم</p>
+        <h2 id="title-interruption">انقطاع اليوم</h2>
+        <p class="chapter-line">خفت الضوء، وصار الصمت فاصلاً بين لحظتين.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--blackout" id="chapter-blackout" data-chapter="2" aria-labelledby="title-blackout">
+      <figure class="chapter-still chapter-still--dark">
+        <img src="./pics/02-damaged-home.png" width="2816" height="1584" alt="الغرفة بعد انطفاء كل الأضواء، لا يبقى إلا ضوء خافت من الخارج؛ لا يظهر فيها أحد." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">في لحظة واحدة</p>
+        <h2 id="title-blackout">العتمة</h2>
+        <p class="chapter-line">عبر ظلٌّ صغير بعيد في السماء، وانحدرت خطوط بيضاء نحو الأرض. ثم انطفأ كل شيء.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--remains" id="chapter-remains" data-chapter="3" aria-labelledby="title-remains">
+      <figure class="chapter-still">
+        <img src="./pics/02-damaged-home.png" width="2816" height="1584" alt="أثر غرفة متضررة تنفتح على امتدادٍ رملي، بلا أشخاص أو مشهد عنف." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">أثر المكان</p>
+        <h2 id="title-remains">ما تبقّى</h2>
+        <p class="chapter-line">وبقيت أشياء من الحياة بين ما تغيّر.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--open-space" id="chapter-open-space" data-chapter="4" aria-labelledby="title-open-space">
+      <figure class="chapter-still">
+        <img src="./pics/03-open-sand.png" width="2816" height="1584" alt="امتداد رملي هادئ عند الغسق، مع مسارٍ خافت وأفقٍ بعيد." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">امتدادٌ بلا جدران</p>
+        <h2 id="title-open-space" class="heading-brush">مساحة فارغة</h2>
+        <p class="chapter-line">هنا، لا شيء يشبه ما كان.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--temporary-life" id="chapter-temporary-life" data-chapter="5" aria-labelledby="title-temporary-life">
+      <figure class="chapter-still">
+        <img src="./pics/04-tent-settlement.png" width="2816" height="1584" alt="خيام متفرقة على أرضٍ رملية، ومسارات غير مستوية وعبوات ماء عند المداخل؛ لا أشخاص." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">تفاصيل يومٍ آخر</p>
+        <h2 id="title-temporary-life" class="heading-brush">حياة مؤقتة</h2>
+        <p class="chapter-line">وصارت الحياة تبحث عن مكانٍ مؤقت.</p>
+      </div>
+    </section>
+
+    <section class="chapter chapter--ending" id="chapter-ending" data-chapter="6" aria-labelledby="title-ending">
+      <figure class="chapter-still">
+        <img src="./pics/05-closing-scene.png" width="2816" height="1584" alt="خيمة واحدة ساكنة عند الغسق، يتسرّب من مدخلها ضوء مصباح صغير." loading="lazy" decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">مساحة للتأمّل</p>
+        <h2 id="title-ending">إلى المجهول</h2>
+        <p class="chapter-line">يبقى الطريق مفتوحًا على ما لا نعرف.</p>
+        <p class="closing-note">مشاهد مولّدة فنيًا، وحكاية بصرية لا تروي شهادة شخصٍ بعينه.</p>
+        <a class="back-to-start" href="#chapter-home">العودة إلى البداية <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+  </main>
+
+  <p class="visually-hidden" id="scene-status" role="status" aria-live="polite"></p>
+  <noscript><p class="no-script-note">تظهر الحكاية كاملةً بالتمرير. تفعيل جافاسكربت يضيف انتقالات بصرية ثلاثية الأبعاد.</p></noscript>
+</body>
+</html>
