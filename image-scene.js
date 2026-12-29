@@ -181,44 +181,49 @@ function imageGeometry(model, u0 = 0, u1 = 1, v0 = 0, v1 = 1, cols = 112, rows =
 }
 
 const CHAPTER_POSES = {
-  // Illustrations, in chapter beats: [beat, position, look], a slow dolly through the depth.
+  // [beat, position, look]. Illustrations use chapter beats; the others the 0–6 timeline.
+  // The camera starts at the picture's own viewpoint and travels deep into it, so near
+  // figures grow and slide against the far background.
   school: [
-    [-0.2, [0.2, 0.04, 0.4], [0.06, -0.05, -10]],
-    [0.9, [-0.14, 0.0, -0.6], [-0.05, -0.03, -10]],
+    [-0.2, [0.06, 0.03, 0.05], [0.02, -0.04, -10]],
+    [0.45, [-0.12, 0.0, -0.55], [-0.06, -0.04, -10]],
+    [0.95, [-0.3, -0.03, -1.15], [-0.12, -0.03, -10]],
   ],
   road: [
-    [4.2, [0.26, 0.05, 0.45], [0.1, -0.05, -10]],
-    [5.9, [-0.2, 0.0, -0.75], [-0.1, -0.05, -10]],
+    [4.2, [0.08, 0.04, 0.05], [0.04, -0.05, -10]],
+    [5.0, [-0.12, 0.01, -0.6], [-0.06, -0.05, -10]],
+    [5.95, [-0.34, -0.02, -1.25], [-0.14, -0.05, -10]],
   ],
   water: [
-    [7.2, [-0.3, 0.03, 0.3], [-0.12, -0.05, -8]],
-    [8.9, [0.26, 0.0, -0.5], [0.12, -0.06, -8]],
+    [7.2, [-0.08, 0.03, 0.05], [-0.05, -0.05, -8]],
+    [8.0, [0.12, 0.01, -0.45], [0.05, -0.06, -8]],
+    [8.95, [0.36, -0.01, -0.95], [0.16, -0.06, -8]],
   ],
   study: [
-    [8.2, [0.22, 0.06, 0.38], [0.05, -0.05, -6]],
-    [9.9, [-0.05, 0.0, -0.5], [0.0, -0.05, -6]],
+    [8.2, [0.07, 0.05, 0.05], [0.03, -0.05, -6]],
+    [9.0, [-0.05, 0.01, -0.45], [-0.02, -0.05, -6]],
+    [9.95, [-0.18, -0.02, -0.9], [-0.06, -0.06, -6]],
   ],
-  // Home: one continuous move through the room. [beat, position, look]
   home: [
-    [0, [0.32, 0.06, 0.4], [0.15, -0.12, -6]],
-    [1, [0.05, 0.0, 0.0], [-0.25, -0.1, -6]],
+    [0, [0.1, 0.06, 0.05], [0.08, -0.12, -6]],
+    [1, [-0.1, 0.0, -0.55], [-0.25, -0.1, -6]],
     [1.65, 'attack', 'window'],
     [2.28, 'attack', 'window'],
-    [2.42, [0.0, 0.02, 0.2], [0.0, -0.08, -6]],
-    [3.0, [-0.08, 0.0, -0.05], [-0.05, -0.1, -6]],
-    [3.5, [0.04, 0.02, -0.5], [0.02, -0.08, -6]],
+    [2.42, [0.0, 0.02, -0.1], [0.0, -0.08, -6]],
+    [3.0, [-0.16, 0.0, -0.5], [-0.08, -0.1, -6]],
+    [3.5, [0.08, 0.0, -1.1], [0.04, -0.1, -6]],
   ],
   sand: [
-    [3.5, [0.2, 0.05, 0.25], [0.1, -0.05, -40]],
-    [4.5, [-0.05, 0.0, -0.6], [-0.1, -0.08, -40]],
+    [3.5, [0.08, 0.05, 0.05], [0.04, -0.05, -40]],
+    [4.5, [-0.25, -0.02, -1.5], [-0.12, -0.08, -40]],
   ],
   tents: [
-    [4.5, [0.35, 0.05, 0.25], [0.2, -0.3, -30]],
-    [5.5, [-0.15, 0.0, -0.55], [-0.1, -0.35, -30]],
+    [4.5, [0.1, 0.05, 0.05], [0.08, -0.3, -30]],
+    [5.5, [-0.3, -0.02, -1.4], [-0.12, -0.35, -30]],
   ],
   end: [
-    [5.5, [-0.25, 0.08, 0.3], [-0.1, -0.2, -30]],
-    [6, [0.0, 0.0, -0.7], [0.0, -0.25, -30]],
+    [5.5, [-0.08, 0.06, 0.05], [-0.04, -0.2, -30]],
+    [6, [0.05, 0.0, -1.3], [0.0, -0.25, -30]],
   ],
 };
 
@@ -237,6 +242,9 @@ export class ImageStoryScene {
     this.externalSmoothing = false;
     this.frameId = 0;
     this.lastFrameTime = 0;
+    this.speedFx = 0;
+    this.roll = 0;
+    this.velocity = 0;
     this.time = 0;
     this.mobile = Math.min(window.innerWidth, window.innerHeight) < 600 || window.innerWidth < 760;
     this.pointer = { x: 0, y: 0, sx: 0, sy: 0, inside: false, enabled: false };
@@ -1075,6 +1083,13 @@ export class ImageStoryScene {
       cam.position.x += p.sx * 0.12;
       cam.position.y -= p.sy * 0.06;
     }
+    if (!this.reducedMotion) {
+      // A slow hand-held drift keeps the frame alive between scrolls.
+      const t = this.time;
+      cam.position.x += Math.sin(t * 0.33) * 0.03 + Math.sin(t * 0.71) * 0.008;
+      cam.position.y += Math.sin(t * 0.27 + 1.3) * 0.016;
+      cam.position.z += slide.push || 0;
+    }
     const shake = slide.impact && !this.reducedMotion ? slide.impact : 0;
     if (shake) {
       cam.position.x += Math.sin(beat * 160) * shake * 0.05;
@@ -1087,6 +1102,12 @@ export class ImageStoryScene {
       look.x += 2 * clamp((slide.focus ?? 0.5) - 0.5, -room, room) * TAN_H * Math.max(1, -look.z);
     }
     cam.lookAt(look);
+    if (!this.reducedMotion && this.roll) cam.rotateZ(this.roll);
+    const fov = (slide.baseFov || cam.fov) * (slide.zoom || 1);
+    if (Math.abs(cam.fov - fov) > 1e-4) {
+      cam.fov = fov;
+      cam.updateProjectionMatrix();
+    }
     cam.updateMatrixWorld();
   }
 
@@ -1098,24 +1119,47 @@ export class ImageStoryScene {
       uniforms: {
         a: { value: null }, b: { value: null }, uMix: { value: 0 }, uDark: { value: 0 },
         uTime: { value: 0 }, uAspect: { value: 1 }, uGrain: { value: 0.035 }, uVig: { value: 0.55 },
+        uSpeed: { value: 0 }, uWarp: { value: 0 },
       },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `uniform sampler2D a; uniform sampler2D b; uniform float uMix; uniform float uDark;
-        uniform float uTime; uniform float uAspect; uniform float uGrain; uniform float uVig; varying vec2 vUv;
+        uniform float uTime; uniform float uAspect; uniform float uGrain; uniform float uVig;
+        uniform float uSpeed; uniform float uWarp; varying vec2 vUv;
         float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
           return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        vec4 shot(vec2 uv, float m){
+          vec4 c = texture2D(a, uv) * (1.0 - uDark);
+          return m > 0.0 ? mix(c, texture2D(b, uv), m) : c;
+        }
         void main(){
-          vec4 col = texture2D(a, vUv) * (1.0 - uDark);
+          float m = 0.0; float edge = 0.0;
           if (uMix > 0.0) {
             vec2 q = vUv * vec2(uAspect, 1.0) * 4.0;
             float n = noise(q) * 0.6 + noise(q * 2.7) * 0.3 + noise(q * 7.3) * 0.1;
             float th = uMix * 1.3 - 0.15;
-            float m = smoothstep(n - 0.07, n + 0.07, th);
-            float edge = (1.0 - smoothstep(0.0, 0.09, abs(th - n))) * step(uMix, 0.999);
-            col = mix(col, texture2D(b, vUv), m);
-            col.rgb += vec3(1.0, 0.58, 0.28) * edge * 0.28;
+            m = smoothstep(n - 0.07, n + 0.07, th);
+            edge = (1.0 - smoothstep(0.0, 0.09, abs(th - n))) * step(uMix, 0.999);
           }
+          float amt = clamp(uSpeed, 0.0, 1.0) * 0.55 + uWarp;
+          vec4 col;
+          if (amt > 0.003) {
+            // Zoom blur toward the centre and a slight colour split: motion on fast scroll and in transitions.
+            vec2 dir = vUv - 0.5;
+            float r = length(dir);
+            vec4 acc = vec4(0.0);
+            for (int k = 0; k < 8; k++) {
+              float f = float(k) / 7.0;
+              acc += shot(0.5 + dir * (1.0 - f * amt * 0.07 * (0.3 + r)), m);
+            }
+            col = acc / 8.0;
+            float ca = amt * 0.006 * r;
+            col.r = mix(col.r, shot(0.5 + dir * (1.0 + ca), m).r, 0.6);
+            col.b = mix(col.b, shot(0.5 + dir * (1.0 - ca), m).b, 0.6);
+          } else {
+            col = shot(vUv, m);
+          }
+          col.rgb += vec3(1.0, 0.58, 0.28) * edge * 0.28;
           vec2 d = vUv - 0.5; d.x *= uAspect * 0.8;
           col.rgb *= 1.0 - uVig * smoothstep(0.32, 0.95, length(d) * 1.25);
           col.rgb += (hash(vUv * vec2(1931.0, 1453.0) + fract(uTime * 7.0) * vec2(17.0, 31.0)) - 0.5) * uGrain;
@@ -1140,7 +1184,7 @@ export class ImageStoryScene {
           const mix = smoothstep(B + 0.04, B + 0.34, beat);
           return [
             { slide: S[j], weight: 1 - mix },
-            { slide: S[j + 1], weight: mix, mix, dark: 0.62 * smoothstep(B - 0.35, B, beat) },
+            { slide: S[j + 1], weight: mix, mix, dark: 0.62 * smoothstep(B - 0.35, B, beat), t: (beat - (B - 0.35)) / 0.71 },
           ];
         }
       }
@@ -1196,6 +1240,15 @@ export class ImageStoryScene {
     const active = this.activeSlides(beat);
     const i = Math.floor(beat);
     const time = lerp(this.sceneTimes[i], this.sceneTimes[Math.min(i + 1, LAST_BEAT)], beat - i);
+    for (const s of this.slides) { s.push = 0; s.zoom = 1; }
+    if (active.length > 1 && !this.reducedMotion) {
+      // Fly through: the outgoing shot rushes forward into its picture, the next one
+      // arrives slightly wide and settles, under the dissolve.
+      const t = clamp(active[1].t, 0, 1);
+      active[0].slide.push = -0.9 * t * t;
+      active[0].slide.zoom = 1 - 0.16 * t * t;
+      active[1].slide.zoom = 1 + 0.07 * (1 - smoothstep(0.35, 1, t));
+    }
     for (const { slide } of active) {
       this.requestTextures(slide);
       slide.update(time);
@@ -1215,6 +1268,8 @@ export class ImageStoryScene {
       u.uDark.value = active[1].dark;
     }
     u.uTime.value = this.reducedMotion ? 0 : this.time;
+    u.uSpeed.value = this.reducedMotion ? 0 : this.speedFx;
+    u.uWarp.value = active.length > 1 && !this.reducedMotion ? 0.75 * Math.sin(Math.PI * active[1].mix) : 0;
     u.uAspect.value = this.viewW / this.viewH;
     this.renderer.setRenderTarget(null);
     this.renderer.render(this.compScene, this.compCamera);
@@ -1405,6 +1460,7 @@ export class ImageStoryScene {
       s.camera.aspect = aspect;
       s.camera.clearViewOffset();
       s.camera.fov = fov;
+      s.baseFov = fov;
       if (aspect < 0.8) {
         // Reserve the lower part of a phone screen for the story text.
         s.camera.setViewOffset(width, height * 0.71, 0, -height * 0.06, width, height);
@@ -1441,6 +1497,14 @@ export class ImageStoryScene {
         if (Math.abs(this.targetProgress - this.currentProgress) < 0.0005) this.currentProgress = this.targetProgress;
       }
     }
+    if (delta > 0) {
+      const v = (this.currentProgress - (this.prevProgress ?? this.currentProgress)) / delta;
+      const kv = 1 - Math.exp(-6 * delta);
+      this.velocity = (this.velocity || 0) + (v - (this.velocity || 0)) * kv;
+      this.speedFx = smoothstep(0.25, 2.2, Math.abs(this.velocity));
+      this.roll = clamp(this.velocity * 0.01, -0.025, 0.025);
+    }
+    this.prevProgress = this.currentProgress;
     const p = this.pointer;
     const k = 1 - Math.exp(-3 * delta);
     const px = p.sx;

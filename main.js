@@ -161,7 +161,14 @@ function updateCopy(beat, force = false) {
       const scale = u.heading ? 0.65 : 1;
       const tx = (u.r2 - 0.5) * (leaving ? 38 : 20) * e * scale;
       const ty = (leaving ? -(10 + u.r1 * 26) : 12 + u.r1 * 20) * e * scale;
-      u.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      if (cinema && !leaving) {
+        // Words arrive out of depth: from behind the screen, tilted back, then stand up.
+        const tz = -(160 + u.r1 * 220) * e;
+        const rx = (55 + u.r2 * 25) * e;
+        u.el.style.transform = `perspective(700px) translate3d(${tx.toFixed(1)}px, ${(ty * 1.6).toFixed(1)}px, ${tz.toFixed(0)}px) rotateX(${rx.toFixed(1)}deg)`;
+      } else {
+        u.el.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
+      }
       u.el.style.opacity = (1 - e).toFixed(3);
       u.el.style.filter = e > 0.02 ? `blur(${(e * 4).toFixed(2)}px)` : '';
     }
@@ -493,7 +500,8 @@ async function enhanceWithGsap() {
       scrollTrigger: {
         start: 0,
         end: 'max',
-        scrub: 0.35,
+        // A longer catch-up gives the scroll the glide of a moving camera.
+        scrub: 1.1,
         invalidateOnRefresh: true,
       },
       onUpdate: () => {
