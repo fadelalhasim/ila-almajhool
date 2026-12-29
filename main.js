@@ -1,3 +1,4 @@
+import { updateSound } from './sound.js';
 const chapters = Array.from(document.querySelectorAll('.chapter'));
 const chapterLinks = Array.from(document.querySelectorAll('.chapter-rail a'));
 const progressTrack = document.querySelector('#story-progress');
@@ -142,6 +143,21 @@ function updateCopy(beat, force = false) {
   });
 }
 
+// Extra illustrations share the existing camera timeline with their neighbours.
+const sceneTimes = chapters.map(chapter => Number(chapter.dataset.scene));
+function cameraTime(beat) {
+  const start = Math.floor(beat);
+  const end = Math.min(start + 1, sceneTimes.length - 1);
+  return sceneTimes[start] + (sceneTimes[end] - sceneTimes[start]) * (beat - start);
+}
+
+function renderStory(beat) {
+  const time = cameraTime(beat);
+  storyScene?.setStoryProgress(beat);
+  updateSound(time);
+  updateCopy(beat);
+}
+
 function updateFromScroll() {
   scrollFramePending = false;
   if (!chapters.length) return;
@@ -172,13 +188,12 @@ function updateFromScroll() {
     progressTrack.setAttribute('aria-valuetext', `${label} — الفصل ${activeIndex + 1} من ${chapters.length}`);
   }
   if (progressFill) {
-    const completion = activeIndex / Math.max(1, chapters.length - 1);
+    const completion = latestBeat / Math.max(1, chapters.length - 1);
     progressFill.style.transform = `scaleX(${completion})`;
   }
 
   if (!gsapDriving) {
-    storyScene?.setStoryProgress(latestBeat);
-    updateCopy(latestBeat);
+    renderStory(latestBeat);
   }
 }
 
@@ -281,12 +296,11 @@ async function enhanceWithGsap() {
       scrollTrigger: {
         start: 0,
         end: 'max',
-        scrub: 0.9,
+        scrub: 0.35,
         invalidateOnRefresh: true,
       },
       onUpdate: () => {
-        storyScene?.setStoryProgress(proxy.beat);
-        updateCopy(proxy.beat);
+        renderStory(proxy.beat);
       },
     });
     gsapDriving = true;
@@ -310,11 +324,12 @@ async function startThreeScene() {
     const { ImageStoryScene } = await import('./image-scene.js');
     const images = chapters.map((c) => c.querySelector('.chapter-still img')?.getAttribute('src') || '');
     const candidate = new ImageStoryScene(canvas, {
-      images,
+      images, sceneTimes,
       reducedMotion: reducedMotion.matches,
       onFatalError: revealStaticFallback,
     });
     storyScene = candidate;
+    candidate.setStoryProgress(latestBeat, { immediate: true });
     await candidate.init();
     if (candidate.failed) return;
     document.documentElement.classList.add('has-webgl');
