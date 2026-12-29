@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1119">
-  <meta name="description" content="حكاية بصرية عن بيتٍ يتغيّر، ومساحةٍ تتّسع، وطريقٍ يبقى مفتوحًا.">
-  <title>إلى المجهول — حكاية بصرية</title>
-  <meta name="claude:search" content="An Arabic, right-to-left scroll-driven visual story in seven chapters. Scrolling moves a 3D camera through painted images of a home at night, an air strike that destroys it, an empty stretch of sand, a tent camp where water trucks arrive, and a single lit tent. Dark, cinematic and quiet, with short Arabic lines of text for each chapter; a scrollytelling or interactive story.">
+  <meta name="description" content="حكاية مصوّرة عن يوميّات أمّ وابنتها في غزة قبل الحرب وخلال النزوح.">
+  <title>إلى المجهول — غزة قبل الحرب وخلال النزوح</title>
+
   <!-- Fonts from Google Fonts (SIL OFL 1.1): IBM Plex Sans Arabic for text, Rakkas for two display headings. -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,23 +26,27 @@
 
   <header class="site-header">
     <a class="wordmark" href="#chapter-home" aria-label="إلى المجهول، بداية الحكاية">إلى المجهول</a>
-    <p class="header-note">حكاية بصرية</p>
+    <button type="button" id="sound" aria-pressed="false">تشغيل الصوت</button>
     <a class="header-link" href="#chapter-ending">إلى الخاتمة <span aria-hidden="true">↙</span></a>
   </header>
 
-  <div class="progress-track" id="story-progress" role="progressbar" aria-label="تقدّم الحكاية" aria-valuemin="1" aria-valuemax="7" aria-valuenow="1" aria-valuetext="البيت">
+  <div class="progress-track" id="story-progress" role="progressbar" aria-label="تقدّم الحكاية" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1" aria-valuetext="طريق المدرسة">
     <span class="progress-fill" id="progress-fill"></span>
   </div>
 
   <nav class="chapter-rail" aria-label="فصول الحكاية">
     <ol>
-      <li><a href="#chapter-home" aria-label="البيت" aria-current="step"><span></span></a></li>
-      <li><a href="#chapter-interruption" aria-label="انقطاع اليوم"><span></span></a></li>
-      <li><a href="#chapter-blackout" aria-label="العتمة"><span></span></a></li>
-      <li><a href="#chapter-remains" aria-label="ما تبقّى"><span></span></a></li>
-      <li><a href="#chapter-open-space" aria-label="مساحة فارغة"><span></span></a></li>
-      <li><a href="#chapter-temporary-life" aria-label="حياة مؤقتة"><span></span></a></li>
-      <li><a href="#chapter-ending" aria-label="إلى المجهول"><span></span></a></li>
+      <li><a href="#chapter-home" aria-label="طريق المدرسة" title="طريق المدرسة" aria-current="step"><span></span></a></li>
+      <li><a href="#chapter-evening" aria-label="مساء في البيت" title="مساء في البيت"><span></span></a></li>
+      <li><a href="#chapter-interruption" aria-label="تغيّر الصباح" title="تغيّر الصباح"><span></span></a></li>
+      <li><a href="#chapter-blackout" aria-label="العتمة" title="العتمة"><span></span></a></li>
+      <li><a href="#chapter-remains" aria-label="ما تبقّى" title="ما تبقّى"><span></span></a></li>
+      <li><a href="#chapter-road" aria-label="الحقيبة نفسها" title="الحقيبة نفسها"><span></span></a></li>
+      <li><a href="#chapter-open-space" aria-label="أين نبيت؟" title="أين نبيت؟"><span></span></a></li>
+      <li><a href="#chapter-temporary-life" aria-label="بيت من قماش" title="بيت من قماش"><span></span></a></li>
+      <li><a href="#chapter-water" aria-label="طابور الماء" title="دورنا في طابور الماء"><span></span></a></li>
+      <li><a href="#chapter-study" aria-label="الدفتر الذي بقي" title="الدفتر الذي بقي"><span></span></a></li>
+      <li><a href="#chapter-ending" aria-label="إلى المجهول" title="إلى المجهول"><span></span></a></li>
     </ol>
   </nav>
 
@@ -52,88 +56,146 @@
   </div>
 
   <main id="story" class="story">
-    <!-- Story copy is intentionally kept in HTML so it remains readable and editable. -->
-    <section class="chapter chapter--home is-active" id="chapter-home" data-chapter="0" aria-labelledby="title-main">
+    <section class="chapter chapter--home" id="chapter-home" data-scene="0" data-portrait aria-labelledby="title-home">
       <figure class="chapter-still">
-        <img src="./pics/01-home.png" width="2816" height="1584" alt="غرفة بيت هادئة بضوءٍ دافئ وأثاثٍ بسيط، من دون أشخاص." fetchpriority="high" decoding="async">
+        <img src="./pics/school.webp" alt="أمّ وابنتها في شارع بغزة، تحمل البنت حقيبة مدرسة حمراء." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">حكاية بصرية</p>
+        <p class="eyebrow">غزّة  ·  قبل الحرب</p>
         <h1 id="title-main">إلى المجهول</h1>
-        <h2>البيت</h2>
-        <p class="chapter-line">كان هذا بيتًا. وكان الصباح يبدأ بتفاصيله الصغيرة.</p>
-        <a class="scroll-cue" href="#chapter-interruption">
-          <span>مرّر لاستكمال الحكاية</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v15m-6-6 6 6 6-6"/></svg>
-        </a>
+        <h2 id="title-home">طريق المدرسة</h2>
+        <p class="chapter-line">كانت ليان تعرف من رائحة الخبز أنّها اقتربت من المدرسة. بعد المخبز بشارعين، تُفلت يد أمّها وتركض إلى صديقاتها.</p>
+        <a class="scroll-cue" href="#chapter-evening">تابع الحكاية ↓</a>
       </div>
     </section>
 
-    <section class="chapter chapter--interruption" id="chapter-interruption" data-chapter="1" aria-labelledby="title-interruption">
+    <section class="chapter chapter--evening" id="chapter-evening" data-scene="0" aria-labelledby="title-evening">
+      <figure class="chapter-still">
+        <img src="./pics/01-home.webp" alt="غرفة جلوس دافئة فيها طاولة صغيرة وكأسا شاي." decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">غزّة  ·  قبل الحرب</p>
+
+        <h2 id="title-evening">مساء في البيت</h2>
+        <p class="chapter-line">هنا كانت ليان تحلّ واجباتها. وقبل أن تنام، تملأ أمّها زجاجة الماء وتضعها في جيب الحقيبة الحمراء.</p>
+
+      </div>
+    </section>
+
+    <section class="chapter chapter--interruption" id="chapter-interruption" data-scene="1" aria-labelledby="title-interruption">
       <figure class="chapter-still chapter-still--dimmed">
-        <img src="./pics/01-home.png" width="2816" height="1584" alt="الغرفة نفسها وقد خفت ضوؤها؛ لا يظهر فيها أحد." loading="lazy" decoding="async">
+        <img src="./pics/01-home.webp" alt="الغرفة ذاتها في ضوء خافت." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">ثم تغيّر شكل اليوم</p>
-        <h2 id="title-interruption">انقطاع اليوم</h2>
-        <p class="chapter-line">خفت الضوء، وصار الصمت فاصلاً بين لحظتين.</p>
+        <p class="eyebrow">غزّة  ·  مع بداية الحرب</p>
+
+        <h2 id="title-interruption">تغيّر الصباح</h2>
+        <p class="chapter-line">مع بداية الحرب، بقيت الحقيبة عند الباب. كلّما اقترب صوت الطائرات، ضمّت الأمّ ليان وأبعدتها عن النافذة.</p>
+
       </div>
     </section>
 
-    <section class="chapter chapter--blackout" id="chapter-blackout" data-chapter="2" aria-labelledby="title-blackout">
+    <section class="chapter chapter--blackout" id="chapter-blackout" data-scene="2" aria-labelledby="title-blackout">
       <figure class="chapter-still chapter-still--dark">
-        <img src="./pics/02-damaged-home.png" width="2816" height="1584" alt="الغرفة بعد انطفاء كل الأضواء، لا يبقى إلا ضوء خافت من الخارج؛ لا يظهر فيها أحد." loading="lazy" decoding="async">
+        <img src="./pics/02-damaged-home.webp" alt="غرفة معتمة وجدار متضرّر." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">في لحظة واحدة</p>
+        <p class="eyebrow">غزّة  ·  أثناء القصف</p>
+
         <h2 id="title-blackout">العتمة</h2>
-        <p class="chapter-line">عبر ظلٌّ صغير بعيد في السماء، وانحدرت خطوط بيضاء نحو الأرض. ثم انطفأ كل شيء.</p>
+        <p class="chapter-line">اهتزّ الزجاج. في العتمة، مدّت ليان يدها تبحث عن يد أمّها.</p>
+
       </div>
     </section>
 
-    <section class="chapter chapter--remains" id="chapter-remains" data-chapter="3" aria-labelledby="title-remains">
+    <section class="chapter chapter--remains" id="chapter-remains" data-scene="3" aria-labelledby="title-remains">
       <figure class="chapter-still">
-        <img src="./pics/02-damaged-home.png" width="2816" height="1584" alt="أثر غرفة متضررة تنفتح على امتدادٍ رملي، بلا أشخاص أو مشهد عنف." loading="lazy" decoding="async">
+        <img src="./pics/02-damaged-home.webp" alt="جدار مهدّم خلف طاولة الشاي." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">أثر المكان</p>
+        <p class="eyebrow">غزّة  ·  بعد القصف</p>
+
         <h2 id="title-remains">ما تبقّى</h2>
-        <p class="chapter-line">وبقيت أشياء من الحياة بين ما تغيّر.</p>
+        <p class="chapter-line">بقيت طاولة الدرس. أمّا الجدار خلفها فانهار. لم يعد في البيت مكان آمن تبيتان فيه.</p>
+
       </div>
     </section>
 
-    <section class="chapter chapter--open-space" id="chapter-open-space" data-chapter="4" aria-labelledby="title-open-space">
+    <section class="chapter chapter--road" id="chapter-road" data-scene="3.5" data-portrait aria-labelledby="title-road">
       <figure class="chapter-still">
-        <img src="./pics/03-open-sand.png" width="2816" height="1584" alt="امتداد رملي هادئ عند الغسق، مع مسارٍ خافت وأفقٍ بعيد." loading="lazy" decoding="async">
+        <img src="./pics/road.webp" alt="تمشي الأمّ وابنتها بين المباني المتضرّرة ومعهما الحقيبة الحمراء." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">امتدادٌ بلا جدران</p>
-        <h2 id="title-open-space" class="heading-brush">مساحة فارغة</h2>
-        <p class="chapter-line">هنا، لا شيء يشبه ما كان.</p>
+        <p class="eyebrow">النزوح  ·  مغادرة الحيّ</p>
+
+        <h2 id="title-road">الحقيبة نفسها</h2>
+        <p class="chapter-line">أخرجت الأمّ الكتب لتتّسع الحقيبة للملابس. دسّت ليان دفترًا بين الثياب، وأمسكت بيد أمّها.</p>
+
       </div>
     </section>
 
-    <section class="chapter chapter--temporary-life" id="chapter-temporary-life" data-chapter="5" aria-labelledby="title-temporary-life">
+    <section class="chapter chapter--open-space" id="chapter-open-space" data-scene="4" aria-labelledby="title-open-space">
       <figure class="chapter-still">
-        <img src="./pics/04-tent-settlement.png" width="2816" height="1584" alt="خيام متفرقة على أرضٍ رملية، ومسارات غير مستوية وعبوات ماء عند المداخل؛ لا أشخاص." loading="lazy" decoding="async">
+        <img src="./pics/03-open-sand.webp" alt="آثار أقدام تمتدّ على الرمل." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">تفاصيل يومٍ آخر</p>
-        <h2 id="title-temporary-life" class="heading-brush">حياة مؤقتة</h2>
-        <p class="chapter-line">وصارت الحياة تبحث عن مكانٍ مؤقت.</p>
+        <p class="eyebrow">النزوح  ·  البحث عن مأوى</p>
+
+        <h2 id="title-open-space">أين نبيت؟</h2>
+        <p class="chapter-line">عند المخبز كانت ليان تعرف كم بقي من الطريق. الآن، كلّما سألت «قدّيش ضلّ؟» لم تجد أمّها جوابًا.</p>
+
       </div>
     </section>
 
-    <section class="chapter chapter--ending" id="chapter-ending" data-chapter="6" aria-labelledby="title-ending">
+    <section class="chapter chapter--temporary-life" id="chapter-temporary-life" data-scene="5" aria-labelledby="title-temporary-life">
       <figure class="chapter-still">
-        <img src="./pics/05-closing-scene.png" width="2816" height="1584" alt="خيمة واحدة ساكنة عند الغسق، يتسرّب من مدخلها ضوء مصباح صغير." loading="lazy" decoding="async">
+        <img src="./pics/04-tent-settlement.webp" alt="خيام متجاورة وعبوات مياه عند المداخل." decoding="async">
       </figure>
       <div class="chapter-copy">
-        <p class="eyebrow">مساحة للتأمّل</p>
+        <p class="eyebrow">النزوح  ·  الوصول إلى المخيّم</p>
+
+        <h2 id="title-temporary-life">بيت من قماش</h2>
+        <p class="chapter-line">لم تجدا مأوى آخر. فرشت الأمّ بطانيتهما على الرمل، وثبّتت طرف الخيمة بحجر كي لا ترفعه الريح.</p>
+
+      </div>
+    </section>
+
+    <section class="chapter chapter--water" id="chapter-water" data-scene="5.1" data-portrait aria-labelledby="title-water">
+      <figure class="chapter-still">
+        <img src="./pics/water.webp" alt="الأمّ تملأ جالونًا أصفر وابنتها تحمل زجاجة ماء، وخلفهما طابور يتّجه نحو الصنبور." decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">يوميّات المخيّم  ·  الصباح</p>
+
+        <h2 id="title-water">طابور الماء</h2>
+        <p class="chapter-line">كان ملء زجاجة المدرسة يستغرق لحظات. اليوم انتظرتا ساعات. على الأمّ أن تقسّم هذا الماء بين الشرب والطبخ والغسل.</p>
+
+      </div>
+    </section>
+
+    <section class="chapter chapter--study" id="chapter-study" data-scene="5.85" data-portrait aria-labelledby="title-study">
+      <figure class="chapter-still">
+        <img src="./pics/study.webp" alt="ليان ترسم في دفترها إلى جانب أمّها داخل الخيمة." decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">يوميّات المخيّم  ·  المساء</p>
+
+        <h2 id="title-study">الدفتر الذي بقي</h2>
+        <p class="chapter-line">على ضوء الفانوس، رسمت ليان البيت والبحر. وحين انتهت، أطفأت أمّها الفانوس لتُبقي لهما قليلًا من الضوء للغد.</p>
+
+      </div>
+    </section>
+
+    <section class="chapter chapter--ending" id="chapter-ending" data-scene="6" aria-labelledby="title-ending">
+      <figure class="chapter-still">
+        <img src="./pics/05-closing-scene.webp" alt="خيمة يضيء مدخلها فانوس صغير، وبجانبه حذاء." decoding="async">
+      </figure>
+      <div class="chapter-copy">
+        <p class="eyebrow">غزّة  ·  ليل المخيّم</p>
+
         <h2 id="title-ending">إلى المجهول</h2>
-        <p class="chapter-line">يبقى الطريق مفتوحًا على ما لا نعرف.</p>
-        <p class="closing-note">مشاهد مولّدة فنيًا، وحكاية بصرية لا تروي شهادة شخصٍ بعينه.</p>
-        <a class="back-to-start" href="#chapter-home">العودة إلى البداية <span aria-hidden="true">↗</span></a>
+        <p class="chapter-line">نامت ليان وحقيبتها إلى جوارها. تُبقيها أمّها جاهزة كلّ ليلة. إن اضطرّتا للنزوح مرّة أخرى، فأين تذهبان؟</p>
+        <p class="closing-note">ليان وأمّها شخصيتان متخيّلتان. المشاهد مولّدة فنيًا لتصوير جانب من تجربة النزوح في غزّة.</p><a class="back-to-start" href="#chapter-home">العودة إلى البداية</a>
       </div>
     </section>
   </main>
