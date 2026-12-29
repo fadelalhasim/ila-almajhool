@@ -24,7 +24,7 @@ const BASE_FOV = 47;
 const TAN_V = Math.tan(THREE.MathUtils.degToRad(BASE_FOV / 2));
 const TAN_H = TAN_V * IMG_ASPECT;
 // Slightly tighter than the image, so camera moves never reach its edges.
-const OVERSCAN = 1.06;
+const OVERSCAN = 1.1;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -90,17 +90,63 @@ const DEPTH_MODELS = {
   '03-open-sand': { kind: 'ground', vh: 0.305, near: 2.2 },
   '04-tent-settlement': { kind: 'ground', vh: 0.39, near: 2.4 },
   '05-closing-scene': { kind: 'ground', vh: 0.69, near: 2.6 },
+  // Illustrations with people: ground to a horizon, side walls converging on a
+  // vanishing point, and each figure a soft cut-out at its own depth (back to front).
+  school: { kind: 'street', vpu: 0.6, vh: 0.42, near: 2.6, kL: 1.8, kR: 1.4, far: 40, figures: [
+    { u: 0.86, v: 0.25, ru: 0.14, rv: 0.3, d: 5 },
+    { u: 0.07, v: 0.45, ru: 0.1, rv: 0.4, d: 3.6 },
+    { u: 0.27, v: 0.56, ru: 0.13, rv: 0.46, d: 3.1 },
+    { u: 0.45, v: 0.62, ru: 0.09, rv: 0.4, d: 3.3 },
+  ] },
+  road: { kind: 'street', vpu: 0.6, vh: 0.38, near: 2.6, kL: 1.6, kR: 1.0, far: 40, figures: [
+    { u: 0.53, v: 0.42, ru: 0.07, rv: 0.13, d: 11 },
+    { u: 0.22, v: 0.52, ru: 0.14, rv: 0.46, d: 3.0 },
+    { u: 0.39, v: 0.6, ru: 0.08, rv: 0.34, d: 3.3 },
+  ] },
+  water: { kind: 'street', vpu: 0.5, vh: 0.28, near: 2.4, kL: 0, kR: 0, far: 30, figures: [
+    { u: 0.87, v: 0.36, ru: 0.07, rv: 0.34, d: 5.1 },
+    { u: 0.8, v: 0.4, ru: 0.06, rv: 0.34, d: 4.7 },
+    { u: 0.72, v: 0.4, ru: 0.08, rv: 0.4, d: 4.2 },
+    { u: 0.6, v: 0.45, ru: 0.08, rv: 0.42, d: 3.7 },
+    { u: 0.47, v: 0.46, ru: 0.09, rv: 0.46, d: 3.2 },
+    { u: 0.3, v: 0.62, ru: 0.17, rv: 0.36, d: 2.8 },
+    { u: 0.06, v: 0.5, ru: 0.1, rv: 0.6, d: 2.2 },
+  ] },
+  study: { kind: 'interior', base: 4, figures: [
+    { u: 0.47, v: 0.2, ru: 0.12, rv: 0.18, d: 25 },
+    { u: 0.26, v: 0.4, ru: 0.18, rv: 0.5, d: 2.6 },
+    { u: 0.44, v: 0.48, ru: 0.15, rv: 0.4, d: 2.4 },
+    { u: 0.61, v: 0.6, ru: 0.05, rv: 0.18, d: 2.3 },
+    { u: 0.5, v: 0.84, ru: 0.18, rv: 0.18, d: 2.2 },
+    { u: 0.08, v: 0.8, ru: 0.1, rv: 0.2, d: 2.0 },
+  ] },
 };
 
 function modelFor(name, index) {
   // Standalone builds embed images as data URLs, so filenames are unavailable.
   const key = name === 'home' ? (index ? '02-damaged-home' : '01-home')
-    : { sand: '03-open-sand', tents: '04-tent-settlement', end: '05-closing-scene' }[name];
+    : { sand: '03-open-sand', tents: '04-tent-settlement', end: '05-closing-scene', school: 'school', road: 'road', water: 'water', study: 'study' }[name];
   return key ? DEPTH_MODELS[key] : { kind: 'room', u0: 0.3, u1: 0.7, v0: 0.2, v1: 0.8, D: 6 };
 }
 
+function streetDepth(u, v, m) {
+  let d = v > m.vh + 0.002 ? clamp((m.near * (1 - m.vh)) / (v - m.vh), m.near, m.far) : m.far;
+  const du = u - m.vpu;
+  if (du < -0.02 && m.kL) d = Math.min(d, m.kL / -du);
+  if (du > 0.02 && m.kR) d = Math.min(d, m.kR / du);
+  return d;
+}
+
 function depthAt(model, u, v) {
-  return model.kind === 'room' ? roomDepth(u, v, model) : groundDepth(u, v, model);
+  let d = model.kind === 'room' ? roomDepth(u, v, model)
+    : model.kind === 'street' ? streetDepth(u, v, model)
+      : model.kind === 'interior' ? model.base
+        : groundDepth(u, v, model);
+  for (const f of model.figures || []) {
+    const q = ((u - f.u) / f.ru) ** 2 + ((v - f.v) / f.rv) ** 2;
+    if (q < 1) d = lerp(d, f.d, 1 - smoothstep(0.55, 1, q));
+  }
+  return d;
 }
 
 /** Grid that carries the image over its depth model (identical to the image from the rest camera). */
@@ -135,6 +181,23 @@ function imageGeometry(model, u0 = 0, u1 = 1, v0 = 0, v1 = 1, cols = 112, rows =
 }
 
 const CHAPTER_POSES = {
+  // Illustrations, in chapter beats: [beat, position, look], a slow dolly through the depth.
+  school: [
+    [-0.2, [0.2, 0.04, 0.4], [0.06, -0.05, -10]],
+    [0.9, [-0.14, 0.0, -0.6], [-0.05, -0.03, -10]],
+  ],
+  road: [
+    [4.2, [0.26, 0.05, 0.45], [0.1, -0.05, -10]],
+    [5.9, [-0.2, 0.0, -0.75], [-0.1, -0.05, -10]],
+  ],
+  water: [
+    [7.2, [-0.3, 0.03, 0.3], [-0.12, -0.05, -8]],
+    [8.9, [0.26, 0.0, -0.5], [0.12, -0.06, -8]],
+  ],
+  study: [
+    [8.2, [0.22, 0.06, 0.38], [0.05, -0.05, -6]],
+    [9.9, [-0.05, 0.0, -0.5], [0.0, -0.05, -6]],
+  ],
   // Home: one continuous move through the room. [beat, position, look]
   home: [
     [0, [0.32, 0.06, 0.4], [0.15, -0.12, -6]],
@@ -198,6 +261,7 @@ export class ImageStoryScene {
       this.buildEnd(),
     ];
     this.buildComposite();
+    this.buildMorph();
 
     this.tmpV = new THREE.Vector3();
     this.tmpV2 = new THREE.Vector3();
@@ -344,44 +408,13 @@ export class ImageStoryScene {
   // Slide helpers
   // -------------------------------------------------------------------------
 
-  // Keep figures undistorted. Dolly past foreground particles towards the family.
+  /** An illustration with figures: depth model and a slow dolly in chapter beats. */
   buildPortrait(name, index, focus) {
     const slide = this.makeSlide(name, [Math.max(0, index - 0.5), index + 0.5], [this.images[index]]);
-    slide.portrait = { index, focus };
-    if (name === 'water') {
-      // Feather the wide queue into the dark stage on portrait screens.
-      const mask = this.track(canvasTexture(2, 128, (g, w, h) => {
-        const gradient = g.createLinearGradient(0, 0, 0, h);
-        gradient.addColorStop(0, 'black');
-        gradient.addColorStop(0.055, 'white');
-        gradient.addColorStop(0.9, 'white');
-        gradient.addColorStop(1, 'black');
-        g.fillStyle = gradient;
-        g.fillRect(0, 0, w, h);
-      }));
-      slide.edgeMask = mask;
-    }
+    slide.portrait = { index };
+    slide.focus = focus;
     slide.update = () => this.updateDust(slide, name === 'road' ? 0.85 : 0.26);
     return slide;
-  }
-
-  framePortrait(slide, beat) {
-    const { index, focus } = slide.portrait;
-    const camera = slide.camera;
-    const progress = this.reducedMotion ? 0.5 : smoothstep(index - 0.85, index + 0.85, beat);
-    const narrow = camera.aspect < 0.8;
-    const queue = slide.name === 'water';
-    const height = 12 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
-    const width = height * camera.aspect;
-    const scale = narrow && queue ? camera.aspect / IMG_ASPECT :
-      Math.max(camera.aspect / IMG_ASPECT, narrow ? 0.72 : 1) * (1.01 + progress * 0.045);
-    const mesh = slide.layers[0].mesh;
-    mesh.scale.set(height * scale * IMG_ASPECT, height * scale, 1);
-    const header = Math.min(0.16, 70 / this.viewH);
-    const top = narrow && queue ? 0.35 - scale / 2 : header - 0.012;
-    mesh.position.set((mesh.scale.x - width) * (0.5 - focus), height * (0.5 - top - scale / 2), -6);
-    camera.position.set(0, 0, 0);
-    camera.updateMatrixWorld();
   }
 
   makeSlide(name, range, sources) {
@@ -1047,6 +1080,12 @@ export class ImageStoryScene {
       cam.position.x += Math.sin(beat * 160) * shake * 0.05;
       cam.position.y += Math.sin(beat * 113 + 1) * shake * 0.035;
     }
+    // Screens narrower than the image: turn toward the slide's subject.
+    const vis = Math.min(1, cam.aspect / IMG_ASPECT) / OVERSCAN;
+    if (vis < 0.999) {
+      const room = ((1 - vis) / 2) * 0.9;
+      look.x += 2 * clamp((slide.focus ?? 0.5) - 0.5, -room, room) * TAN_H * Math.max(1, -look.z);
+    }
     cam.lookAt(look);
     cam.updateMatrixWorld();
   }
@@ -1056,12 +1095,31 @@ export class ImageStoryScene {
     this.compScene = new THREE.Scene();
     this.compCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this.compMat = this.track(new THREE.ShaderMaterial({
-      uniforms: { a: { value: null }, b: { value: null }, mixT: { value: 0 } },
+      uniforms: {
+        a: { value: null }, b: { value: null }, uMix: { value: 0 }, uDark: { value: 0 },
+        uTime: { value: 0 }, uAspect: { value: 1 }, uGrain: { value: 0.035 }, uVig: { value: 0.55 },
+      },
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: `uniform sampler2D a; uniform sampler2D b; uniform float mixT; varying vec2 vUv;
-        void main(){ float edge = 0.14 * (vUv.x - 0.5);
-          float fade = smoothstep(0.0, 1.0, mixT + edge * 4.0 * mixT * (1.0 - mixT));
-          gl_FragColor = mix(texture2D(a, vUv), texture2D(b, vUv), fade);
+      fragmentShader: `uniform sampler2D a; uniform sampler2D b; uniform float uMix; uniform float uDark;
+        uniform float uTime; uniform float uAspect; uniform float uGrain; uniform float uVig; varying vec2 vUv;
+        float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
+        void main(){
+          vec4 col = texture2D(a, vUv) * (1.0 - uDark);
+          if (uMix > 0.0) {
+            vec2 q = vUv * vec2(uAspect, 1.0) * 4.0;
+            float n = noise(q) * 0.6 + noise(q * 2.7) * 0.3 + noise(q * 7.3) * 0.1;
+            float th = uMix * 1.3 - 0.15;
+            float m = smoothstep(n - 0.07, n + 0.07, th);
+            float edge = (1.0 - smoothstep(0.0, 0.09, abs(th - n))) * step(uMix, 0.999);
+            col = mix(col, texture2D(b, vUv), m);
+            col.rgb += vec3(1.0, 0.58, 0.28) * edge * 0.28;
+          }
+          vec2 d = vUv - 0.5; d.x *= uAspect * 0.8;
+          col.rgb *= 1.0 - uVig * smoothstep(0.32, 0.95, length(d) * 1.25);
+          col.rgb += (hash(vUv * vec2(1931.0, 1453.0) + fract(uTime * 7.0) * vec2(17.0, 31.0)) - 0.5) * uGrain;
+          gl_FragColor = vec4(max(col.rgb, 0.0), 1.0);
           #include <colorspace_fragment>
         }`,
       depthTest: false, depthWrite: false,
@@ -1069,18 +1127,26 @@ export class ImageStoryScene {
     this.compScene.add(new THREE.Mesh(this.track(new THREE.PlaneGeometry(2, 2)), this.compMat));
   }
 
-  /** Slides visible at this beat, with their weights (cross-fade at each slide boundary). */
+  /**
+   * Shots visible at this beat. At each change of image the outgoing shot darkens while
+   * its words fly apart, then the next one dissolves in where the particles settle.
+   */
   activeSlides(beat) {
-    const out = [];
-    const w = 0.32;
-    for (const s of this.slides) {
-      const [a, b] = s.range;
-      const inW = a <= 0 ? 1 : (this.reducedMotion ? (beat >= a ? 1 : 0) : smoothstep(a - w, a + w, beat));
-      const outW = b >= LAST_BEAT ? 1 : (this.reducedMotion ? (beat < b ? 1 : 0) : 1 - smoothstep(b - w, b + w, beat));
-      const weight = Math.min(inW, outW);
-      if (weight > 0.001) out.push({ slide: s, weight });
+    const S = this.slides;
+    if (!this.reducedMotion) {
+      for (let j = 0; j < S.length - 1; j += 1) {
+        const B = S[j].range[1];
+        if (beat >= B - 0.35 && beat <= B + 0.36) {
+          const mix = smoothstep(B + 0.04, B + 0.34, beat);
+          return [
+            { slide: S[j], weight: 1 - mix },
+            { slide: S[j + 1], weight: mix, mix, dark: 0.62 * smoothstep(B - 0.35, B, beat) },
+          ];
+        }
+      }
     }
-    return out;
+    const slide = S.find((x) => beat >= x.range[0] && beat < x.range[1]) || S[S.length - 1];
+    return [{ slide, weight: 1 }];
   }
 
   renderSlide(slide, target) {
@@ -1089,7 +1155,7 @@ export class ImageStoryScene {
     r.clear();
     slide.camera.layers.set(0);
     r.render(slide.scene, slide.camera);
-    if (!target && slide.windowCorners && (slide.aircraft.visible || slide.trails.some((m) => m.mesh.visible || m.burst.some((b) => b.visible)))) {
+    if (slide.windowCorners && (slide.aircraft.visible || slide.trails.some((m) => m.mesh.visible || m.burst.some((b) => b.visible)))) {
       // Things beyond the window are drawn only inside the window frame.
       let x0 = Infinity; let x1 = -Infinity; let y0 = Infinity; let y1 = -Infinity;
       for (const c of slide.windowCorners) {
@@ -1100,12 +1166,26 @@ export class ImageStoryScene {
       const H = this.viewH;
       const sx = ((x0 + 1) / 2) * W;
       const sy = ((y0 + 1) / 2) * H;
+      const sw = ((x1 - x0) / 2) * W;
+      const sh = ((y1 - y0) / 2) * H;
       r.autoClear = false;
-      r.setScissorTest(true);
-      r.setScissor(sx, sy, ((x1 - x0) / 2) * W, ((y1 - y0) / 2) * H);
+      if (target) {
+        const k = target.width / W;
+        target.scissor.set(sx * k, sy * k, sw * k, sh * k);
+        target.scissorTest = true;
+        r.setRenderTarget(target);
+      } else {
+        r.setScissorTest(true);
+        r.setScissor(sx, sy, sw, sh);
+      }
       slide.camera.layers.set(2);
       r.render(slide.scene, slide.camera);
-      r.setScissorTest(false);
+      if (target) {
+        target.scissorTest = false;
+        r.setRenderTarget(target);
+      } else {
+        r.setScissorTest(false);
+      }
       r.autoClear = true;
       slide.camera.layers.set(0);
     }
@@ -1119,23 +1199,177 @@ export class ImageStoryScene {
     for (const { slide } of active) {
       this.requestTextures(slide);
       slide.update(time);
-      if (slide.portrait) this.framePortrait(slide, beat);
-      else this.updateCamera(slide, time);
+      this.updateCamera(slide, slide.portrait ? beat : time);
     }
-    // Preload the next slide's image a little before it is needed.
+    // Preload the images of nearby shots.
     for (const s of this.slides) if (beat > s.range[0] - 1.3 && beat < s.range[1] + 1.3) this.requestTextures(s);
-    if (active.length === 1) {
-      this.renderSlide(active[0].slide, null);
-    } else if (active.length >= 2) {
-      const [a, b] = active;
-      this.renderSlide(a.slide, this.rts[0]);
-      this.renderSlide(b.slide, this.rts[1]);
-      this.renderer.setRenderTarget(null);
-      this.compMat.uniforms.a.value = this.rts[0].texture;
-      this.compMat.uniforms.b.value = this.rts[1].texture;
-      this.compMat.uniforms.mixT.value = b.weight / (a.weight + b.weight);
-      this.renderer.render(this.compScene, this.compCamera);
+    const u = this.compMat.uniforms;
+    this.renderSlide(active[0].slide, this.rts[0]);
+    u.a.value = this.rts[0].texture;
+    u.uMix.value = 0;
+    u.uDark.value = 0;
+    if (active.length > 1) {
+      this.renderSlide(active[1].slide, this.rts[1]);
+      u.b.value = this.rts[1].texture;
+      u.uMix.value = active[1].mix;
+      u.uDark.value = active[1].dark;
     }
+    u.uTime.value = this.reducedMotion ? 0 : this.time;
+    u.uAspect.value = this.viewW / this.viewH;
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.compScene, this.compCamera);
+    this.renderMorph(beat);
+  }
+
+  // -------------------------------------------------------------------------
+  // Words into images: when a chapter ends, its text breaks into particles that
+  // fly into the next image and take its colours; inside the home sequence
+  // (same picture) they drift away as dust instead.
+  // -------------------------------------------------------------------------
+
+  buildMorph() {
+    const n = this.mobile ? 14000 : 30000;
+    const cols = Math.round(Math.sqrt(n * IMG_ASPECT));
+    const rows = Math.ceil(n / cols);
+    const rand = seededRandom(4242);
+    const cells = [];
+    for (let r = 0; r < rows; r += 1) {
+      for (let c = 0; c < cols; c += 1) cells.push([(c + rand()) / cols, (r + rand()) / rows]);
+    }
+    cells.length = n;
+    cells.sort((p, q) => q[0] - p[0]); // right to left, like the text
+    const uv = new Float32Array(n * 2);
+    const rnd = new Float32Array(n * 4);
+    cells.forEach(([x, y], k) => {
+      uv[k * 2] = x;
+      uv[k * 2 + 1] = 1 - y;
+      for (let j = 0; j < 4; j += 1) rnd[k * 4 + j] = rand();
+    });
+    const g = this.track(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('aText', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    g.setAttribute('aTarget', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    g.setAttribute('aRand', new THREE.BufferAttribute(rnd, 4));
+    const m = this.track(new THREE.ShaderMaterial({
+      uniforms: {
+        uMVP: { value: new THREE.Matrix4() }, uMap: { value: null }, uHasMap: { value: 0 }, uDim: { value: 1 },
+        uP: { value: 0 }, uTime: { value: 0 }, uMode: { value: 0 }, uSizeText: { value: 2 }, uSizeImg: { value: 4 },
+        uPx: { value: new THREE.Vector2(1, 1) },
+      },
+      vertexShader: `attribute vec2 aUv; attribute vec2 aText; attribute vec3 aTarget; attribute vec4 aRand;
+        uniform mat4 uMVP; uniform sampler2D uMap; uniform float uHasMap; uniform float uDim; uniform float uP;
+        uniform float uTime; uniform float uMode; uniform float uSizeText; uniform float uSizeImg; uniform vec2 uPx;
+        varying vec3 vColor; varying float vAlpha;
+        void main(){
+          float lag = mix(aRand.x, 1.0 - aUv.x, 0.55) * 0.34;
+          float t = clamp((uP - lag) / 0.62, 0.0, 1.0);
+          float e = t * t * (3.0 - 2.0 * t);
+          vec2 src = aText + (aRand.yz - 0.5) * uPx * 2.0;
+          vec2 dst;
+          if (uMode < 0.5) { vec4 c = uMVP * vec4(aTarget, 1.0); dst = c.xy / max(c.w, 0.0001); }
+          else { dst = aText + vec2((aRand.y - 0.5) * 0.9, 0.3 + aRand.z * 0.9); }
+          float arc = sin(3.14159 * e);
+          vec2 swirl = vec2(sin(aRand.y * 6.2831 + uTime * 0.7 + e * 4.0), cos(aRand.z * 6.2831 + uTime * 0.6 + e * 3.0)) * (0.06 + aRand.w * 0.22) * arc;
+          vec2 lift = vec2(0.0, 0.05 * smoothstep(0.0, 0.25, t) * (1.0 - e));
+          gl_Position = vec4(mix(src, dst, e) + swirl + lift, 0.0, 1.0);
+          vec3 textC = vec3(0.9, 0.84, 0.76);
+          vec3 imgC = uHasMap > 0.5 ? texture2D(uMap, aUv).rgb * uDim : vec3(0.35, 0.3, 0.26);
+          vec3 dust = vec3(0.85, 0.55, 0.32);
+          vColor = uMode < 0.5 ? mix(textC, imgC, smoothstep(0.2, 0.9, e)) : mix(textC, dust, e);
+          float fadeIn = smoothstep(0.0, 0.05, uP);
+          float fadeOut = uMode < 0.5 ? 1.0 - smoothstep(0.84, 1.0, uP) : 1.0 - e;
+          vAlpha = fadeIn * fadeOut;
+          gl_PointSize = mix(uSizeText, uMode < 0.5 ? uSizeImg : uSizeText * 1.4, e) * (0.75 + aRand.w * 0.5);
+        }`,
+      fragmentShader: `varying vec3 vColor; varying float vAlpha;
+        void main(){ vec2 d = gl_PointCoord - 0.5; float r = dot(d, d); if (r > 0.25) discard;
+          gl_FragColor = vec4(vColor, vAlpha * (1.0 - smoothstep(0.1, 0.25, r)));
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthTest: false, depthWrite: false,
+    }));
+    const points = new THREE.Points(g, m);
+    points.frustumCulled = false;
+    this.morph = { n, points, material: m, geometry: g, chapter: -1, target: null, scene: new THREE.Scene(), camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+    this.morph.scene.add(points);
+    this.textPoints = [];
+  }
+
+  /** Per chapter, the screen positions (NDC x, y pairs) of the pixels of its words. */
+  setTextPoints(list) {
+    this.textPoints = list.map((pts) => {
+      if (!pts || pts.length < 4) return null;
+      const pairs = [];
+      for (let k = 0; k < pts.length; k += 2) pairs.push([pts[k], pts[k + 1]]);
+      pairs.sort((p, q) => q[0] - p[0]);
+      return pairs;
+    });
+    this.morph.chapter = -1;
+    this.appliedProgress = -1;
+    this.scheduleFrame();
+  }
+
+  morphTargetsFor(slide) {
+    if (slide.morphTargets) return slide.morphTargets;
+    const { n, geometry } = this.morph;
+    const uv = geometry.attributes.aUv.array;
+    const out = new Float32Array(n * 3);
+    const model = slide.layers[0].model;
+    const p = new THREE.Vector3();
+    for (let k = 0; k < n; k += 1) {
+      const u = uv[k * 2];
+      const v = 1 - uv[k * 2 + 1];
+      imagePoint(u, v, depthAt(model, u, v), p);
+      out.set([p.x, p.y, p.z], k * 3);
+    }
+    slide.morphTargets = out;
+    return out;
+  }
+
+  renderMorph(beat) {
+    const M = this.morph;
+    if (!M || this.reducedMotion) return;
+    const c = Math.floor(beat - 0.18);
+    const P = beat - c - 0.18;
+    const pts = this.textPoints[c];
+    if (c < 0 || c >= LAST_BEAT || P > 0.7 || !pts) return;
+    const B = c + 0.5;
+    const target = this.slides.find((x) => Math.abs(x.range[0] - B) < 1e-6) || null;
+    const g = M.geometry;
+    if (M.chapter !== c) {
+      const a = g.attributes.aText.array;
+      for (let k = 0; k < M.n; k += 1) {
+        const q = pts[Math.min(pts.length - 1, Math.floor((k * pts.length) / M.n))];
+        a[k * 2] = q[0];
+        a[k * 2 + 1] = q[1];
+      }
+      g.attributes.aText.needsUpdate = true;
+      if (target) {
+        g.attributes.aTarget.array.set(this.morphTargetsFor(target));
+        g.attributes.aTarget.needsUpdate = true;
+      }
+      M.chapter = c;
+    }
+    const un = M.material.uniforms;
+    un.uP.value = P / 0.7;
+    un.uTime.value = this.time;
+    un.uMode.value = target ? 0 : 1;
+    if (target) {
+      const cam = target.camera;
+      un.uMVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const layer = target.layers[0];
+      un.uMap.value = layer.material.map;
+      un.uHasMap.value = layer.material.map ? 1 : 0;
+      un.uDim.value = layer.material.color.r;
+    }
+    const ratio = this.renderer.getPixelRatio();
+    un.uSizeText.value = 1.9 * ratio;
+    un.uSizeImg.value = Math.sqrt((this.viewW * this.viewH) / M.n) * 1.25 * ratio;
+    un.uPx.value.set(2 / this.viewW, 2 / this.viewH);
+    this.renderer.autoClear = false;
+    this.renderer.render(M.scene, M.camera);
+    this.renderer.autoClear = true;
   }
 
   async init() {
@@ -1169,14 +1403,9 @@ export class ImageStoryScene {
     const fov = THREE.MathUtils.radToDeg(2 * Math.atan(TAN_V / over / OVERSCAN));
     for (const s of this.slides) {
       s.camera.aspect = aspect;
-      if (s.edgeMask) {
-        const material = s.layers[0].material;
-        material.alphaMap = aspect < 0.8 ? s.edgeMask : null;
-        material.needsUpdate = true;
-      }
       s.camera.clearViewOffset();
       s.camera.fov = fov;
-      if (!s.portrait && aspect < 0.8) {
+      if (aspect < 0.8) {
         // Reserve the lower part of a phone screen for the story text.
         s.camera.setViewOffset(width, height * 0.71, 0, -height * 0.06, width, height);
       }

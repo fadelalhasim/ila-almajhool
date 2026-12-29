@@ -1,4 +1,5 @@
 const button = document.querySelector('#sound');
+const label = button.querySelector('.label') || button;
 let context;
 let tracks;
 let enabled = false;
@@ -62,7 +63,7 @@ button.addEventListener('click', async () => {
     } else {
       await context.resume();
       if (!tracks) {
-        button.textContent = 'تحميل الصوت…';
+        label.textContent = 'تحميل الصوت…';
         tracks = await Promise.all(['home', 'wind', 'camp', 'impact'].map(loadTrack));
         tracks.slice(0, 3).forEach(track => play(track, true));
       }
@@ -70,10 +71,10 @@ button.addEventListener('click', async () => {
       enabled = true;
       if (document.hidden) await context.suspend();
     }
-    button.textContent = enabled ? 'كتم الصوت' : 'تشغيل الصوت';
+    label.textContent = enabled ? 'كتم الصوت' : 'تشغيل الصوت';
   } catch {
     enabled = false;
-    button.textContent = 'إعادة المحاولة';
+    label.textContent = 'إعادة المحاولة';
   } finally {
     button.setAttribute('aria-pressed', String(enabled));
     button.disabled = false;

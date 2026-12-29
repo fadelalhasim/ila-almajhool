@@ -1,8 +1,15 @@
 import { updateSound } from './sound.js';
 const chapters = Array.from(document.querySelectorAll('.chapter'));
 const chapterLinks = Array.from(document.querySelectorAll('.chapter-rail a'));
-const progressTrack = document.querySelector('#story-progress');
-const progressFill = document.querySelector('#progress-fill');
+const railFills = chapterLinks.map((link) => link.querySelector('.seg i'));
+const nowChapter = document.querySelector('#now-chapter');
+const nowCount = document.querySelector('#now-count');
+const nowTitle = document.querySelector('#now-title');
+const menu = document.querySelector('#chapter-menu');
+const menuToggle = document.querySelector('#menu-toggle');
+const menuClose = document.querySelector('#menu-close');
+const menuList = document.querySelector('#chapter-menu-list');
+const arabicDigits = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const status = document.querySelector('#scene-status');
 const canvas = document.querySelector('#story-canvas');
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -15,6 +22,9 @@ let latestBeat = 0;
 let scrollFramePending = false;
 // True while GSAP ScrollTrigger scrubs the scene progress (motion allowed, GSAP loaded).
 let gsapDriving = false;
+// Cinema mode: WebGL scene running and motion allowed; text pinned, scroll plays the film.
+let cinema = false;
+let morphReady = false;
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -55,7 +65,7 @@ function splitWords(element, units, seedBase) {
         span.className = 'copy-word';
         span.textContent = part;
         frag.append(span);
-        units.push({ el: span, heading: element.matches('h1, h2'), seed: seedBase + units.length });
+        units.push({ el: span, word: true, heading: element.matches('h1, h2'), seed: seedBase + units.length });
       }
     }
     node.replaceWith(frag);
@@ -111,7 +121,13 @@ function updateCopy(beat, force = false) {
     }
 
     block.copy.style.opacity = '';
-    const shift = Math.round(clamp(d, -1, 1) * vh * 0.22);
+    if (cinema) {
+      block.copy.classList.toggle('is-shown', Math.abs(d) < 0.98);
+      block.copy.toggleAttribute('inert', Math.abs(d) > 0.5);
+    }
+    // In cinema mode the words leaving a chapter become the particles of the next shot.
+    const handOff = cinema && morphReady && d > 0 && index < chapters.length - 1;
+    const shift = Math.round(clamp(d, -1, 1) * vh * (cinema ? (handOff ? 0 : 0.05) : 0.22));
     if (shift !== block.lastShift) {
       block.copy.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
       block.lastShift = shift;
@@ -119,6 +135,16 @@ function updateCopy(beat, force = false) {
     const p = clamp((Math.abs(d) - 0.08) / 0.62, 0, 1);
     const leaving = d > 0;
     for (const u of block.units) {
+      if (handOff && u.word) {
+        const fade = smooth(0.16, 0.26, d);
+        const key = 2000 + Math.round(fade * 1000);
+        if (key === u.last && !force) continue;
+        u.last = key;
+        u.el.style.transform = '';
+        u.el.style.filter = '';
+        u.el.style.opacity = fade > 0 ? (1 - fade).toFixed(3) : '';
+        continue;
+      }
       // Later units in reading order lead when leaving and trail when arriving.
       const lateness = (1 - u.order) * 0.5 + u.r1 * 0.14;
       const raw = clamp(p * 1.65 - lateness, 0, 1);
@@ -183,14 +209,34 @@ function updateFromScroll() {
     }
   });
 
-  if (progressTrack) {
-    progressTrack.setAttribute('aria-valuenow', String(activeIndex + 1));
-    progressTrack.setAttribute('aria-valuetext', `${label} — الفصل ${activeIndex + 1} من ${chapters.length}`);
+  railFills.forEach((fill, index) => {
+    if (!fill) return;
+    const f = clamp(latestBeat - index + 0.5, 0, 1);
+    const key = f.toFixed(3);
+    if (fill.dataset.f !== key) {
+      fill.dataset.f = key;
+      fill.style.setProperty('--fill', key);
+    }
+  });
+  if (nowChapter && nowChapter.dataset.index !== String(activeIndex)) {
+    const first = nowChapter.dataset.index === undefined;
+    nowChapter.dataset.index = String(activeIndex);
+    const apply = () => {
+      nowCount.textContent = `${arabicDigits(activeIndex + 1)} / ${arabicDigits(chapters.length)}`;
+      nowTitle.textContent = label;
+      nowChapter.classList.remove('is-changing');
+    };
+    if (first || reducedMotion.matches) apply();
+    else {
+      nowChapter.classList.add('is-changing');
+      clearTimeout(nowChapter.timer);
+      nowChapter.timer = setTimeout(apply, 170);
+    }
   }
-  if (progressFill) {
-    const completion = latestBeat / Math.max(1, chapters.length - 1);
-    progressFill.style.transform = `scaleX(${completion})`;
-  }
+  menuList?.querySelectorAll('a').forEach((link, index) => {
+    if (index === activeIndex) link.setAttribute('aria-current', 'step');
+    else link.removeAttribute('aria-current');
+  });
 
   if (!gsapDriving) {
     renderStory(latestBeat);
@@ -207,6 +253,8 @@ function revealStaticFallback(reason) {
   document.documentElement.classList.remove('has-webgl');
   storyScene?.dispose();
   storyScene = null;
+  morphReady = false;
+  setCinema(false);
   if (status) status.textContent = 'تُعرض الحكاية بصورها الثابتة.';
   if (reason) console.info('Using the static chapter images for the story.', reason);
 }
@@ -216,11 +264,160 @@ window.addEventListener('resize', scheduleScrollUpdate, { passive: true });
 window.addEventListener('pageshow', scheduleScrollUpdate, { passive: true });
 reducedMotion.addEventListener?.('change', (event) => {
   storyScene?.setReducedMotion(event.matches);
+  setCinema(Boolean(storyScene) && document.documentElement.classList.contains('has-webgl') && !event.matches);
   updateCopy(latestBeat, true);
   if (!event.matches) enhanceWithGsap();
 });
 
 updateFromScroll();
+
+// ---------------------------------------------------------------------------
+// Chapter menu (all chapters with a thumbnail) and in-page jumps.
+// ---------------------------------------------------------------------------
+
+function goToChapter(index) {
+  const target = chapters[index];
+  if (!target) return;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const top = cinema ? (index / (chapters.length - 1)) * maxScroll : target.offsetTop;
+  window.scrollTo({ top, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
+  history.replaceState(null, '', '#' + target.id);
+}
+
+if (menuList) {
+  chapters.forEach((chapter, index) => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.href = '#' + chapter.id;
+    const img = document.createElement('img');
+    img.src = chapter.querySelector('.chapter-still img')?.getAttribute('src') || '';
+    img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    const text = document.createElement('span');
+    const n = document.createElement('small');
+    n.textContent = 'الفصل ' + arabicDigits(index + 1);
+    const t = document.createElement('b');
+    t.textContent = chapterNames[index] || '';
+    text.append(n, t);
+    a.append(img, text);
+    li.append(a);
+    menuList.append(li);
+  });
+}
+
+function setMenu(open) {
+  if (!menu) return;
+  menu.hidden = !open;
+  menuToggle?.setAttribute('aria-expanded', String(open));
+  document.documentElement.style.overflow = open ? 'hidden' : '';
+  if (open) (menuList.querySelector('[aria-current]') || menuClose)?.focus();
+  else menuToggle?.focus();
+}
+menuToggle?.addEventListener('click', () => setMenu(menu.hidden));
+menuClose?.addEventListener('click', () => setMenu(false));
+menu?.addEventListener('click', (event) => { if (event.target === menu) setMenu(false); });
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && menu && !menu.hidden) setMenu(false);
+});
+
+document.addEventListener('click', (event) => {
+  const link = event.target instanceof Element && event.target.closest('a[href^="#chapter-"]');
+  if (!link) return;
+  const index = chapters.findIndex((c) => '#' + c.id === link.getAttribute('href'));
+  if (index < 0) return;
+  event.preventDefault();
+  if (menu && !menu.hidden) {
+    menu.hidden = true;
+    menuToggle?.setAttribute('aria-expanded', 'false');
+    document.documentElement.style.overflow = '';
+  }
+  goToChapter(index);
+});
+
+/** Switch the page between normal scrolling and pinned cinema mode, keeping the place in the story. */
+function setCinema(on) {
+  if (on === cinema) return;
+  const beat = latestBeat;
+  cinema = on;
+  document.documentElement.classList.toggle('is-cinema', on);
+  if (!on) {
+    for (const block of copyBlocks) {
+      block.copy?.classList.remove('is-shown');
+      block.copy?.removeAttribute('inert');
+    }
+  }
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  window.scrollTo(0, Math.round((beat / (chapters.length - 1)) * maxScroll));
+  window.__refreshScroll?.();
+  updateFromScroll();
+  updateCopy(latestBeat, true);
+  if (on) queueTextSampling();
+}
+
+// ---------------------------------------------------------------------------
+// Words to particles: draw each chapter's heading and line, word by word, where
+// they sit on screen, and hand those pixels to the scene as particle sources.
+// ---------------------------------------------------------------------------
+
+let samplingTimer = 0;
+function queueTextSampling() {
+  clearTimeout(samplingTimer);
+  samplingTimer = setTimeout(sampleText, 120);
+}
+
+function sampleText() {
+  if (!storyScene || !cinema) return;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const k = Math.min(1, 900 / W);
+  const cw = Math.max(1, Math.round(W * k));
+  const ch = Math.max(1, Math.round(H * k));
+  const c2 = document.createElement('canvas');
+  c2.width = cw;
+  c2.height = ch;
+  const ctx = c2.getContext('2d', { willReadFrequently: true });
+  const lists = copyBlocks.map((block) => {
+    if (!block.copy) return null;
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.direction = 'rtl';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    const saved = block.copy.style.transform;
+    block.copy.style.transform = '';
+    let drawn = 0;
+    for (const u of block.units) {
+      if (!u.word) continue;
+      const prev = u.el.style.transform;
+      u.el.style.transform = '';
+      const r = u.el.getBoundingClientRect();
+      u.el.style.transform = prev;
+      if (r.width < 1 || r.bottom < 0 || r.top > H) continue;
+      const cs = getComputedStyle(u.el);
+      const size = parseFloat(cs.fontSize) * k;
+      ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${size}px ${cs.fontFamily}`;
+      ctx.fillText(u.el.textContent, r.right * k, (r.top + r.height / 2) * k);
+      drawn += 1;
+    }
+    block.copy.style.transform = saved;
+    if (!drawn) return null;
+    const data = ctx.getImageData(0, 0, cw, ch).data;
+    const pts = [];
+    const step = Math.max(1, Math.round(cw / 600));
+    for (let y = 0; y < ch; y += step) {
+      for (let x = 0; x < cw; x += step) {
+        if (data[(y * cw + x) * 4 + 3] > 110) pts.push((x / cw) * 2 - 1, 1 - (y / ch) * 2);
+      }
+    }
+    return pts.length > 8 ? pts : null;
+  });
+  storyScene.setTextPoints(lists);
+  morphReady = lists.some(Boolean);
+  updateCopy(latestBeat, true);
+}
+
+window.addEventListener('resize', () => { if (cinema) queueTextSampling(); }, { passive: true });
 
 // ---------------------------------------------------------------------------
 // Quiet pointer response and hover labels (desktop / fine pointers only).
@@ -313,6 +510,7 @@ async function enhanceWithGsap() {
       updateFromScroll();
     };
   });
+  window.__refreshScroll = () => ScrollTrigger.refresh();
   window.addEventListener('load', () => ScrollTrigger.refresh(), { once: true });
   document.documentElement.classList.add('has-gsap');
 }
@@ -335,6 +533,12 @@ async function startThreeScene() {
     document.documentElement.classList.add('has-webgl');
     candidate.setExternalSmoothing(gsapDriving);
     candidate.setStoryProgress(latestBeat, { immediate: true });
+    if (!reducedMotion.matches) {
+      const hash = chapters.findIndex((c) => '#' + c.id === location.hash);
+      setCinema(true);
+      if (hash > 0) goToChapter(hash);
+      document.fonts?.ready.then(queueTextSampling);
+    }
     enablePointer();
   } catch (error) {
     revealStaticFallback(error);

@@ -26,29 +26,46 @@
 
   <header class="site-header">
     <a class="wordmark" href="#chapter-home" aria-label="إلى المجهول، بداية الحكاية">إلى المجهول</a>
-    <button type="button" id="sound" aria-pressed="false">تشغيل الصوت</button>
-    <a class="header-link" href="#chapter-ending">إلى الخاتمة <span aria-hidden="true">↙</span></a>
+    <p class="now-chapter" id="now-chapter" aria-hidden="true"><span class="now-count" id="now-count">١ / ١١</span><span class="now-title" id="now-title">طريق المدرسة</span></p>
+    <div class="header-actions">
+      <button type="button" class="icon-button" id="sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="wave" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg>
+        <span class="label">تشغيل الصوت</span>
+      </button>
+      <button type="button" class="icon-button" id="menu-toggle" aria-expanded="false" aria-controls="chapter-menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <span class="label">الفصول</span>
+      </button>
+    </div>
   </header>
-
-  <div class="progress-track" id="story-progress" role="progressbar" aria-label="تقدّم الحكاية" aria-valuemin="1" aria-valuemax="11" aria-valuenow="1" aria-valuetext="طريق المدرسة">
-    <span class="progress-fill" id="progress-fill"></span>
-  </div>
 
   <nav class="chapter-rail" aria-label="فصول الحكاية">
     <ol>
-      <li><a href="#chapter-home" aria-label="طريق المدرسة" title="طريق المدرسة" aria-current="step"><span></span></a></li>
-      <li><a href="#chapter-evening" aria-label="مساء في البيت" title="مساء في البيت"><span></span></a></li>
-      <li><a href="#chapter-interruption" aria-label="تغيّر الصباح" title="تغيّر الصباح"><span></span></a></li>
-      <li><a href="#chapter-blackout" aria-label="العتمة" title="العتمة"><span></span></a></li>
-      <li><a href="#chapter-remains" aria-label="ما تبقّى" title="ما تبقّى"><span></span></a></li>
-      <li><a href="#chapter-road" aria-label="الحقيبة نفسها" title="الحقيبة نفسها"><span></span></a></li>
-      <li><a href="#chapter-open-space" aria-label="أين نبيت؟" title="أين نبيت؟"><span></span></a></li>
-      <li><a href="#chapter-temporary-life" aria-label="بيت من قماش" title="بيت من قماش"><span></span></a></li>
-      <li><a href="#chapter-water" aria-label="طابور الماء" title="دورنا في طابور الماء"><span></span></a></li>
-      <li><a href="#chapter-study" aria-label="الدفتر الذي بقي" title="الدفتر الذي بقي"><span></span></a></li>
-      <li><a href="#chapter-ending" aria-label="إلى المجهول" title="إلى المجهول"><span></span></a></li>
+      <li><a href="#chapter-home" aria-label="طريق المدرسة" title="طريق المدرسة" aria-current="step"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-evening" aria-label="مساء في البيت" title="مساء في البيت"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-interruption" aria-label="تغيّر الصباح" title="تغيّر الصباح"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-blackout" aria-label="العتمة" title="العتمة"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-remains" aria-label="ما تبقّى" title="ما تبقّى"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-road" aria-label="الحقيبة نفسها" title="الحقيبة نفسها"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-open-space" aria-label="أين نبيت؟" title="أين نبيت؟"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-temporary-life" aria-label="بيت من قماش" title="بيت من قماش"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-water" aria-label="طابور الماء" title="طابور الماء"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-study" aria-label="الدفتر الذي بقي" title="الدفتر الذي بقي"><span class="seg"><i></i></span></a></li>
+      <li><a href="#chapter-ending" aria-label="إلى المجهول" title="إلى المجهول"><span class="seg"><i></i></span></a></li>
     </ol>
   </nav>
+
+  <div class="chapter-menu" id="chapter-menu" hidden>
+    <div class="chapter-menu__panel" role="dialog" aria-modal="true" aria-labelledby="chapter-menu-title">
+      <div class="chapter-menu__head">
+        <p class="chapter-menu__title" id="chapter-menu-title">فصول الحكاية</p>
+        <button type="button" class="icon-button" id="menu-close" aria-label="إغلاق قائمة الفصول">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <ol class="chapter-menu__list" id="chapter-menu-list"></ol>
+    </div>
+  </div>
 
   <div class="visual-stage" id="visual-stage" aria-hidden="true">
     <canvas id="story-canvas" tabindex="-1"></canvas>
@@ -195,7 +212,8 @@
 
         <h2 id="title-ending">إلى المجهول</h2>
         <p class="chapter-line">نامت ليان وحقيبتها إلى جوارها. تُبقيها أمّها جاهزة كلّ ليلة. إن اضطرّتا للنزوح مرّة أخرى، فأين تذهبان؟</p>
-        <p class="closing-note">ليان وأمّها شخصيتان متخيّلتان. المشاهد مولّدة فنيًا لتصوير جانب من تجربة النزوح في غزّة.</p><a class="back-to-start" href="#chapter-home">العودة إلى البداية</a>
+        <p class="closing-note">ليان وأمّها شخصيتان متخيّلتان. المشاهد مولّدة فنيًا لتصوير جانب من تجربة النزوح في غزّة.</p>
+        <a class="back-to-start" href="#chapter-home">العودة إلى البداية ↑</a>
       </div>
     </section>
   </main>
